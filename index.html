@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Air Quality (AQI) Analysis</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #E7E1D2;
+            --text-color: #221F1A;
+            --color-good: #5B8C5A;
+            --color-moderate: #E0A83D;
+            --color-unhealthy-sg: #DB7F3B;
+            --color-unhealthy: #C1443C;
+            --color-very-unhealthy: #7E4E9A;
+            --color-hazardous: #6B1E23;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            line-height: 1.6;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: 'Space Grotesk', sans-serif;
+            margin-bottom: 1rem;
+        }
+
+        .mono {
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Hero Section */
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 4rem 0;
+            position: relative;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            max-width: 800px;
+            line-height: 1.1;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin-bottom: 2rem;
+            opacity: 0.9;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 4rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 2px solid var(--text-color);
+            color: var(--text-color);
+            text-decoration: none;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover,
+        .btn:focus {
+            background: var(--text-color);
+            color: var(--bg-color);
+            outline: none;
+        }
+
+        /* Haze Depth Meter */
+        .haze-meter {
+            width: 100%;
+            max-width: 80px;
+            height: 400px;
+            display: flex;
+            flex-direction: column-reverse;
+            position: relative;
+            margin: 0 auto;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .haze-meter {
+                animation: float 6s ease-in-out infinite;
+            }
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-10px);
+            }
+
+            100% {
+                transform: translateY(0px);
+            }
+        }
+
+        .haze-band {
+            flex: 1;
+            width: 100%;
+        }
+
+        .haze-band.good {
+            background-color: var(--color-good);
+        }
+
+        .haze-band.moderate {
+            background-color: var(--color-moderate);
+        }
+
+        .haze-band.unhealthy-sg {
+            background-color: var(--color-unhealthy-sg);
+        }
+
+        .haze-band.unhealthy {
+            background-color: var(--color-unhealthy);
+        }
+
+        .haze-band.very-unhealthy {
+            background-color: var(--color-very-unhealthy);
+        }
+
+        .haze-band.hazardous {
+            background-color: var(--color-hazardous);
+        }
+
+        .haze-marker {
+            position: absolute;
+            left: 100%;
+            display: flex;
+            align-items: center;
+            transform: translateY(50%);
+            transition: bottom 1s ease-out;
+            white-space: nowrap;
+        }
+
+        .haze-marker-line {
+            width: 40px;
+            height: 2px;
+            background: var(--text-color);
+            margin-right: 10px;
+        }
+
+        .haze-marker-text {
+            font-weight: bold;
+        }
+
+        /* Stats Strip */
+        .stats-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 2rem;
+            padding: 3rem 0;
+            border-top: 2px solid var(--text-color);
+            border-bottom: 2px solid var(--text-color);
+            margin-bottom: 4rem;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 3rem;
+            font-weight: 600;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            opacity: 0.8;
+        }
+
+        /* Category Breakdown */
+        .section-header {
+            font-size: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .category-breakdown {
+            margin-bottom: 4rem;
+        }
+
+        .breakdown-bar-container {
+            display: flex;
+            height: 40px;
+            width: 100%;
+            margin-bottom: 1rem;
+            border: 2px solid var(--text-color);
+            overflow: hidden;
+        }
+
+        .breakdown-segment {
+            height: 100%;
+            transition: width 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+            width: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--bg-color);
+            font-weight: bold;
+            font-size: 0.8rem;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border: 1px solid var(--text-color);
+        }
+
+        /* Charts Section */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 4rem;
+            margin-bottom: 4rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+
+        .city-list {
+            margin-top: 2rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1rem;
+        }
+
+        .city-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.5rem;
+            border: 1px solid rgba(34, 31, 26, 0.2);
+        }
+
+        .city-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .city-rank {
+            font-weight: bold;
+            opacity: 0.5;
+            width: 20px;
+        }
+
+        .city-name {
+            flex-grow: 1;
+        }
+
+        /* Insights */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 4rem;
+        }
+
+        .insight-card {
+            border: 2px solid var(--text-color);
+            padding: 2rem;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .insight-tag {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border: 1px solid var(--text-color);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+        }
+
+        .insight-figure {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid rgba(34, 31, 26, 0.2);
+            padding: 2rem 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .tool-pills {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tool-pill {
+            padding: 0.2rem 0.8rem;
+            background: rgba(34, 31, 26, 0.1);
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .stat-value {
+                font-size: 2rem;
+            }
+
+            .haze-meter {
+                display: none;
+            }
+
+            /* Hide complex visual on small mobile to save space */
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <!-- Hero Section -->
+        <section class="hero">
+            <h1>Global Air Quality (AQI) Analysis</h1>
+            <p>An interactive report visualizing global pollution trends, seasonal effects, and city rankings.</p>
+            <div class="buttons">
+                <a href="#data" class="btn">See the data</a>
+                <a href="#" class="btn">View on GitHub</a>
+            </div>
+
+            <div class="haze-meter" id="haze-meter">
+                <div class="haze-band good" title="Good (0-50)"></div>
+                <div class="haze-band moderate" title="Moderate (51-100)"></div>
+                <div class="haze-band unhealthy-sg" title="Unhealthy for Sensitive Groups (101-150)"></div>
+                <div class="haze-band unhealthy" title="Unhealthy (151-200)"></div>
+                <div class="haze-band very-unhealthy" title="Very Unhealthy (201-300)"></div>
+                <div class="haze-band hazardous" title="Hazardous (301+)"></div>
+
+                <div class="haze-marker" id="haze-marker" style="bottom: 0%;">
+                    <div class="haze-marker-line"></div>
+                    <div class="haze-marker-text">
+                        <span class="mono" id="hero-peak-val">--</span> AQI<br>
+                        <small id="hero-peak-city">--</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Strip -->
+        <section class="stats-strip">
+            <div class="stat-item">
+                <div class="stat-value mono" id="stat-peak">--</div>
+                <div class="stat-label">Peak Monthly AQI</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value mono" id="stat-ratio">--</div>
+                <div class="stat-label">Winter/Summer Ratio</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value mono" id="stat-corr">--</div>
+                <div class="stat-label">PM2.5 Correlation</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value mono" id="stat-pct">--</div>
+                <div class="stat-label">% Unhealthy or Worse</div>
+            </div>
+        </section>
+
+        <!-- Category Breakdown -->
+        <section class="category-breakdown">
+            <h2 class="section-header">AQI Category Distribution</h2>
+            <div class="breakdown-bar-container" id="breakdown-container">
+                <!-- Segments added via JS -->
+            </div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-good)"></div>Good
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-moderate)"></div>Moderate
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-unhealthy-sg)"></div>Unhealthy (SG)
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-unhealthy)"></div>Unhealthy
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-very-unhealthy)"></div>Very Unhealthy
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--color-hazardous)"></div>Hazardous
+                </div>
+            </div>
+        </section>
+
+        <span id="data"></span>
+
+        <!-- Charts Grid -->
+        <section class="charts-grid">
+
+            <div>
+                <h2 class="section-header">City Comparison</h2>
+                <div class="chart-container">
+                    <canvas id="cityChart"></canvas>
+                </div>
+                <div class="city-list" id="city-list">
+                    <!-- City items added via JS -->
+                </div>
+            </div>
+
+            <div id="seasonal-section">
+                <h2 class="section-header">Seasonal Trend</h2>
+                <div class="chart-container">
+                    <canvas id="seasonalChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Insights -->
+        <section>
+            <h2 class="section-header">Key Insights</h2>
+            <div class="insights-grid" id="insights-grid">
+                <!-- Insights added via JS -->
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <div>
+                <p>Generated <span id="gen-date">--</span> from notebook <span class="mono">data/results.json</span></p>
+            </div>
+            <div class="tool-pills">
+                <span class="tool-pill">Python</span>
+                <span class="tool-pill">Pandas</span>
+                <span class="tool-pill">Numpy</span>
+                <span class="tool-pill">Chart.js</span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const FALLBACK_DATA = {
+            "generated_at": "2026-08-12",
+            "seasonal_available": true,
+            "stats": {
+                "peak_monthly_aqi": 340,
+                "peak_city": "Lahore (Fallback)",
+                "peak_month": "December",
+                "winter_summer_ratio": 3.4,
+                "pm25_correlation": 0.89,
+                "pct_unhealthy_or_worse": 45
+            },
+            "cities": [
+                { "name": "Lahore", "country": "Pakistan", "aqi": 312 },
+                { "name": "Delhi", "country": "India", "aqi": 298 },
+                { "name": "New York", "country": "USA", "aqi": 45 }
+            ],
+            "category_distribution": {
+                "Good": 8, "Moderate": 22, "Unhealthy for Sensitive Groups": 18,
+                "Unhealthy": 27, "Very Unhealthy": 17, "Hazardous": 8
+            },
+            "seasonal_trend": {
+                "city": "Lahore",
+                "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+                "aqi_by_month": [280, 210, 150, 120, 110, 95, 90, 95, 130, 220, 320, 340]
+            },
+            "insights": [
+                { "tag": "Fallback", "figure": "N/A", "text": "Real data failed to load. Displaying fallback data." }
+            ]
+        };
+
+        const CATEGORY_COLORS = {
+            "Good": "#5B8C5A",
+            "Moderate": "#E0A83D",
+            "Unhealthy for Sensitive Groups": "#DB7F3B",
+            "Unhealthy": "#C1443C",
+            "Very Unhealthy": "#7E4E9A",
+            "Hazardous": "#6B1E23"
+        };
+
+        const CATEGORY_KEYS = [
+            "Good", "Moderate", "Unhealthy for Sensitive Groups",
+            "Unhealthy", "Very Unhealthy", "Hazardous"
+        ];
+
+        function getCategoryColor(aqi) {
+            if (aqi <= 50) return CATEGORY_COLORS["Good"];
+            if (aqi <= 100) return CATEGORY_COLORS["Moderate"];
+            if (aqi <= 150) return CATEGORY_COLORS["Unhealthy for Sensitive Groups"];
+            if (aqi <= 200) return CATEGORY_COLORS["Unhealthy"];
+            if (aqi <= 300) return CATEGORY_COLORS["Very Unhealthy"];
+            return CATEGORY_COLORS["Hazardous"];
+        }
+
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.color = "#221F1A";
+
+        async function init() {
+            let data;
+            try {
+                const response = await fetch('data/results.json');
+                if (!response.ok) throw new Error("Fetch failed");
+                data = await response.json();
+            } catch (err) {
+                console.warn("Failed to load results.json, using fallback data. Error:", err);
+                data = FALLBACK_DATA;
+            }
+
+            renderDashboard(data);
+        }
+
+        function renderDashboard(data) {
+            document.getElementById('gen-date').textContent = data.generated_at;
+
+            // Stats
+            document.getElementById('stat-peak').textContent = data.stats.peak_monthly_aqi;
+            document.getElementById('stat-ratio').textContent = data.stats.winter_summer_ratio;
+            document.getElementById('stat-corr').textContent = data.stats.pm25_correlation;
+            document.getElementById('stat-pct').textContent = data.stats.pct_unhealthy_or_worse + '%';
+
+            // Hero meter
+            document.getElementById('hero-peak-val').textContent = data.stats.peak_monthly_aqi;
+            document.getElementById('hero-peak-city').textContent = `${data.stats.peak_city} in ${data.stats.peak_month}`;
+
+            // Calculate marker position (max AQI is >300, cap meter logic at ~400 for scale)
+            let aqiPercentage = Math.min((data.stats.peak_monthly_aqi / 400) * 100, 100);
+
+            // Respect prefers-reduced-motion for the marker transition
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const marker = document.getElementById('haze-marker');
+            if (prefersReducedMotion) {
+                marker.style.transition = 'none';
+            }
+
+            setTimeout(() => {
+                marker.style.bottom = `${aqiPercentage}%`;
+            }, 100);
+
+            // Category Breakdown
+            const breakdownContainer = document.getElementById('breakdown-container');
+            CATEGORY_KEYS.forEach(key => {
+                const pct = data.category_distribution[key] || 0;
+                if (pct > 0) {
+                    const el = document.createElement('div');
+                    el.className = 'breakdown-segment';
+                    el.style.backgroundColor = CATEGORY_COLORS[key];
+                    el.textContent = pct > 5 ? `${pct}%` : ''; // only show text if enough space
+                    breakdownContainer.appendChild(el);
+
+                    // Animate width
+                    setTimeout(() => {
+                        el.style.width = `${pct}%`;
+                    }, 100);
+                }
+            });
+
+            // City Data Prep (Sort descending)
+            const sortedCities = [...data.cities].sort((a, b) => b.aqi - a.aqi);
+            const cityNames = sortedCities.map(c => c.name);
+            const cityAqis = sortedCities.map(c => c.aqi);
+            const cityColors = cityAqis.map(aqi => getCategoryColor(aqi));
+
+            // Render City List
+            const cityListContainer = document.getElementById('city-list');
+            sortedCities.forEach((city, index) => {
+                const el = document.createElement('div');
+                el.className = 'city-item';
+
+                const dot = document.createElement('div');
+                dot.className = 'city-dot';
+                dot.style.backgroundColor = getCategoryColor(city.aqi);
+
+                el.innerHTML = `
+                    ${dot.outerHTML}
+                    <div class="city-rank">#${index + 1}</div>
+                    <div class="city-name">${city.name} <small style="opacity:0.6">(${city.country})</small></div>
+                    <div class="mono" style="font-weight:600">${city.aqi}</div>
+                `;
+                cityListContainer.appendChild(el);
+            });
+
+            // City Chart
+            const cityCtx = document.getElementById('cityChart').getContext('2d');
+            new Chart(cityCtx, {
+                type: 'bar',
+                data: {
+                    labels: cityNames,
+                    datasets: [{
+                        label: 'Average AQI',
+                        data: cityAqis,
+                        backgroundColor: cityColors,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y', // Horizontal bar chart
+                    scales: {
+                        x: { beginAtZero: true, grid: { color: 'rgba(34, 31, 26, 0.1)' } },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Seasonal Trend
+            if (data.seasonal_available && data.seasonal_trend) {
+                const seasonalCtx = document.getElementById('seasonalChart').getContext('2d');
+
+                // Color points by category
+                const pointColors = data.seasonal_trend.aqi_by_month.map(aqi => getCategoryColor(aqi));
+
+                new Chart(seasonalCtx, {
+                    type: 'line',
+                    data: {
+                        labels: data.seasonal_trend.months,
+                        datasets: [{
+                            label: `AQI in ${data.seasonal_trend.city}`,
+                            data: data.seasonal_trend.aqi_by_month,
+                            borderColor: '#221F1A',
+                            backgroundColor: 'rgba(34, 31, 26, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            pointBackgroundColor: pointColors,
+                            pointRadius: 6,
+                            pointHoverRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: 'rgba(34, 31, 26, 0.1)' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            } else {
+                document.getElementById('seasonal-section').style.display = 'none';
+            }
+
+            // Insights
+            const insightsContainer = document.getElementById('insights-grid');
+            data.insights.forEach(insight => {
+                const el = document.createElement('div');
+                el.className = 'insight-card';
+                el.innerHTML = `
+                    <div class="insight-tag">${insight.tag}</div>
+                    <div class="insight-figure mono">${insight.figure}</div>
+                    <div class="insight-text">${insight.text}</div>
+                `;
+                insightsContainer.appendChild(el);
+            });
+        }
+
+        // Run
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

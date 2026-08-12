@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-08-12",
+  "seasonal_available": false,
+  "stats": {
+    "peak_monthly_aqi": 500,
+    "peak_city": "Bahawalnagar",
+    "peak_month": "N/A",
+    "winter_summer_ratio": 0,
+    "pm25_correlation": 0.98,
+    "pct_unhealthy_or_worse": 6.3
+  },
+  "cities": [
+    {
+      "name": "Bahawalnagar",
+      "country": "Pakistan",
+      "aqi": 500
+    },
+    {
+      "name": "Harunabad",
+      "country": "Pakistan",
+      "aqi": 500
+    },
+    {
+      "name": "Mahendragarh",
+      "country": "India",
+      "aqi": 500
+    },
+    {
+      "name": "Phalodi",
+      "country": "India",
+      "aqi": 500
+    },
+    {
+      "name": "Jodhpur",
+      "country": "India",
+      "aqi": 500
+    },
+    {
+      "name": "Macas",
+      "country": "Ecuador",
+      "aqi": 7
+    },
+    {
+      "name": "Azogues",
+      "country": "Ecuador",
+      "aqi": 8
+    },
+    {
+      "name": "Tari",
+      "country": "Papua New Guinea",
+      "aqi": 8
+    }
+  ],
+  "category_distribution": {
+    "Good": 46.9,
+    "Moderate": 41.5,
+    "Unhealthy for Sensitive Groups": 5.3,
+    "Unhealthy": 5.2,
+    "Very Unhealthy": 0.8,
+    "Hazardous": 0.3
+  },
+  "insights": [
+    {
+      "tag": "Correlation",
+      "figure": "r = 0.98",
+      "text": "PM2.5 shows a correlation of 0.98 with overall AQI in this dataset."
+    },
+    {
+      "tag": "Coverage",
+      "figure": "6.3%",
+      "text": "6.3% of analyzed cities fall into Unhealthy or worse categories."
+    },
+    {
+      "tag": "Peak City",
+      "figure": "500",
+      "text": "Bahawalnagar recorded the highest AQI in this dataset at 500."
+    }
+  ]
+}
